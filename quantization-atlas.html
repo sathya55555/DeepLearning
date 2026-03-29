@@ -1,0 +1,1118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Deep Learning Quantization — Visual Atlas</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Instrument+Serif:ital@0;1&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#06080d;--card:#0b0e16;--card2:#0f1320;--border:#1a1f33;
+  --text:#c8cde0;--dim:#5a6080;--white:#eef0f8;
+  --neon-blue:#3b82f6;--neon-cyan:#06d6a0;--neon-pink:#f472b6;
+  --neon-amber:#f59e0b;--neon-red:#ef4444;--neon-violet:#8b5cf6;
+  --neon-lime:#84cc16;
+  --glow-blue:0 0 20px rgba(59,130,246,.25);
+  --glow-cyan:0 0 20px rgba(6,214,160,.25);
+}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:'Syne',sans-serif;line-height:1.7;overflow-x:hidden}
+body::before{content:'';position:fixed;inset:0;background:
+  radial-gradient(ellipse 800px 600px at 20% 10%,rgba(59,130,246,.04),transparent),
+  radial-gradient(ellipse 600px 800px at 80% 90%,rgba(244,114,182,.03),transparent);
+  pointer-events:none;z-index:0}
+.grid-bg{position:fixed;inset:0;z-index:0;opacity:.035;
+  background-image:linear-gradient(var(--dim) 1px,transparent 1px),linear-gradient(90deg,var(--dim) 1px,transparent 1px);
+  background-size:60px 60px;pointer-events:none}
+.container{max-width:1140px;margin:0 auto;padding:0 24px;position:relative;z-index:1}
+
+/* HERO */
+.hero{padding:100px 0 60px;text-align:center;position:relative}
+.hero-badge{display:inline-block;padding:6px 18px;border:1px solid var(--neon-cyan);border-radius:100px;
+  font-family:'DM Mono',monospace;font-size:.7rem;color:var(--neon-cyan);letter-spacing:2px;text-transform:uppercase;
+  margin-bottom:28px;animation:pulse-border 3s infinite}
+@keyframes pulse-border{0%,100%{border-color:var(--neon-cyan);box-shadow:var(--glow-cyan)}
+  50%{border-color:var(--neon-blue);box-shadow:var(--glow-blue)}}
+.hero h1{font-family:'Instrument Serif',serif;font-size:clamp(3rem,7vw,5.5rem);font-weight:400;
+  color:var(--white);line-height:1.1;margin-bottom:20px;letter-spacing:-2px}
+.hero h1 em{font-style:italic;color:var(--neon-cyan)}
+.hero-sub{font-size:1.05rem;color:var(--dim);max-width:660px;margin:0 auto;font-weight:400}
+
+/* NAV */
+.nav-wrap{position:sticky;top:0;z-index:100;background:rgba(6,8,13,.85);
+  backdrop-filter:blur(16px);border-bottom:1px solid var(--border);padding:12px 0;margin-bottom:48px}
+.nav-inner{display:flex;gap:6px;overflow-x:auto;padding:0 24px;max-width:1140px;margin:0 auto;
+  scrollbar-width:none;-ms-overflow-style:none}
+.nav-inner::-webkit-scrollbar{display:none}
+.nav-btn{white-space:nowrap;padding:8px 18px;border:1px solid transparent;border-radius:8px;
+  background:transparent;color:var(--dim);font-family:'DM Mono',monospace;font-size:.73rem;
+  cursor:pointer;transition:all .25s;letter-spacing:.5px}
+.nav-btn:hover{color:var(--text);border-color:var(--border)}
+.nav-btn.active{background:var(--neon-blue);color:#fff;border-color:var(--neon-blue);box-shadow:var(--glow-blue)}
+
+/* SECTIONS */
+.section{display:none;animation:sec-in .5s ease}.section.active{display:block}
+@keyframes sec-in{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+.sec-head{margin-bottom:40px}
+.sec-head h2{font-family:'Instrument Serif',serif;font-size:2.6rem;color:var(--white);font-weight:400;letter-spacing:-1px}
+.sec-head p{color:var(--dim);margin-top:8px;max-width:720px}
+
+/* CARDS */
+.card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:32px;margin-bottom:24px;
+  position:relative;overflow:hidden;transition:border-color .3s}
+.card:hover{border-color:rgba(59,130,246,.3)}
+.card::after{content:'';position:absolute;top:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(59,130,246,.3),transparent)}
+.card h3{font-size:1.2rem;font-weight:700;color:var(--white);margin-bottom:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.card>p{color:var(--dim);margin-bottom:18px;font-size:.92rem}
+.card h4{font-size:1rem;font-weight:600;color:var(--white);margin:20px 0 12px}
+
+.tag{display:inline-block;padding:3px 10px;border-radius:6px;font-family:'DM Mono',monospace;
+  font-size:.65rem;font-weight:500;letter-spacing:1px;text-transform:uppercase}
+.tag-fp32{background:rgba(139,92,246,.15);color:var(--neon-violet)}
+.tag-fp16{background:rgba(6,214,160,.15);color:var(--neon-cyan)}
+.tag-int8{background:rgba(245,158,11,.15);color:var(--neon-amber)}
+.tag-int4{background:rgba(239,68,68,.15);color:var(--neon-red)}
+.tag-bin{background:rgba(244,114,182,.15);color:var(--neon-pink)}
+
+/* BITS */
+.bits-row{display:flex;gap:2px;margin:14px 0;flex-wrap:wrap}
+.bit-cell{width:24px;height:32px;display:flex;align-items:center;justify-content:center;
+  font-family:'DM Mono',monospace;font-size:.68rem;font-weight:500;border-radius:4px;transition:transform .15s;cursor:default;position:relative}
+.bit-cell:hover{transform:scale(1.2);z-index:2}
+.bit-s{background:rgba(244,114,182,.25);color:var(--neon-pink)}
+.bit-e{background:rgba(139,92,246,.25);color:var(--neon-violet)}
+.bit-m{background:rgba(6,214,160,.25);color:var(--neon-cyan)}
+.bit-sep{width:6px}
+.bit-legend{display:flex;gap:18px;margin-top:8px;flex-wrap:wrap}
+.bit-legend span{font-size:.72rem;font-family:'DM Mono',monospace;color:var(--dim);display:flex;align-items:center;gap:5px}
+.ldot{width:8px;height:8px;border-radius:2px}
+
+/* FORMULA BOX */
+.formula{background:var(--card2);border-left:3px solid var(--neon-blue);border-radius:0 10px 10px 0;
+  padding:18px 22px;margin:16px 0;font-family:'DM Mono',monospace;font-size:.82rem;line-height:2.1;
+  overflow-x:auto;color:var(--text)}
+.formula .hl-c{color:var(--neon-cyan)}.formula .hl-p{color:var(--neon-pink)}
+.formula .hl-a{color:var(--neon-amber)}.formula .hl-v{color:var(--neon-violet)}
+.formula .hl-r{color:var(--neon-red)}.formula .hl-b{color:var(--neon-blue)}
+.formula .hl-l{color:var(--neon-lime)}
+.formula-note{background:rgba(6,214,160,.06);border:1px solid rgba(6,214,160,.15);border-radius:8px;
+  padding:14px 18px;margin:12px 0;font-size:.84rem;color:var(--neon-cyan)}
+
+/* DECODE TABLE */
+.decode-grid{display:grid;grid-template-columns:auto 1fr;gap:6px 20px;margin:16px 0;align-items:center}
+.decode-label{font-family:'DM Mono',monospace;font-size:.75rem;color:var(--dim);text-align:right;white-space:nowrap}
+.decode-val{font-family:'DM Mono',monospace;font-size:.88rem;font-weight:500}
+.decode-highlight{background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.2);border-radius:6px;padding:8px 14px;margin:12px 0}
+
+/* NUMBER FLOW */
+.flow{display:flex;align-items:center;gap:0;margin:22px 0;overflow-x:auto;padding:8px 0}
+.flow-node{display:flex;flex-direction:column;align-items:center;min-width:130px;flex-shrink:0}
+.flow-box{background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:12px 16px;
+  text-align:center;width:100%;transition:all .3s}
+.flow-box:hover{border-color:var(--neon-blue);box-shadow:var(--glow-blue)}
+.flow-label{font-family:'DM Mono',monospace;font-size:.58rem;color:var(--dim);text-transform:uppercase;letter-spacing:1px;margin-bottom:5px}
+.flow-val{font-family:'DM Mono',monospace;font-size:.88rem;font-weight:500}
+.flow-arr{min-width:36px;text-align:center;flex-shrink:0;position:relative}
+.flow-arr::before{content:'';display:block;width:28px;height:2px;margin:0 auto;
+  background:linear-gradient(90deg,var(--neon-blue),var(--neon-cyan));border-radius:1px}
+.flow-arr::after{content:'';display:block;width:0;height:0;margin:-5px auto 0;
+  border-left:6px solid var(--neon-cyan);border-top:4px solid transparent;border-bottom:4px solid transparent}
+
+/* PIPELINE */
+.pipeline{margin:22px 0}
+.pipe-step{display:flex;gap:14px;padding-left:30px;padding-bottom:24px;position:relative}
+.pipe-step::before{content:'';position:absolute;left:11px;top:26px;bottom:0;width:2px;
+  background:linear-gradient(180deg,var(--neon-blue),var(--border))}
+.pipe-step:last-child::before{display:none}
+.pipe-dot{position:absolute;left:0;top:2px;width:24px;height:24px;border-radius:50%;
+  background:var(--neon-blue);display:flex;align-items:center;justify-content:center;
+  font-family:'DM Mono',monospace;font-size:.65rem;font-weight:500;color:#fff;flex-shrink:0;box-shadow:var(--glow-blue)}
+.pipe-body h4{font-size:.92rem;font-weight:600;color:var(--white);margin-bottom:3px}
+.pipe-body p{font-size:.85rem;color:var(--dim)}
+.pipe-body code{font-family:'DM Mono',monospace;font-size:.8rem;background:rgba(59,130,246,.1);
+  padding:2px 7px;border-radius:4px;color:var(--neon-blue)}
+
+/* TABLE */
+.tbl-wrap{overflow-x:auto;margin:16px 0}
+table.data{width:100%;border-collapse:collapse;font-size:.82rem}
+table.data th{text-align:left;padding:10px 14px;font-family:'DM Mono',monospace;font-size:.68rem;
+  text-transform:uppercase;letter-spacing:1px;color:var(--dim);border-bottom:2px solid var(--border)}
+table.data td{padding:10px 14px;border-bottom:1px solid var(--border)}
+table.data tr:hover td{background:rgba(59,130,246,.03)}
+table.data .g{color:var(--neon-cyan)}table.data .r{color:var(--neon-red)}
+table.data .a{color:var(--neon-amber)}
+
+/* GRIDS */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px}
+@media(max-width:800px){.g2,.g3{grid-template-columns:1fr}
+  .flow{flex-direction:column}.flow-arr{transform:rotate(90deg);min-width:auto;min-height:30px}}
+
+.mini-card{background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:22px;position:relative;overflow:hidden}
+.mini-card::before{content:'';position:absolute;top:0;left:0;width:100%;height:2px}
+.mc-blue::before{background:var(--neon-blue)}.mc-cyan::before{background:var(--neon-cyan)}
+.mc-pink::before{background:var(--neon-pink)}.mc-amber::before{background:var(--neon-amber)}
+.mc-lime::before{background:var(--neon-lime)}.mc-violet::before{background:var(--neon-violet)}
+.mc-red::before{background:var(--neon-red)}
+.mini-card h4{font-size:.9rem;font-weight:600;color:var(--white);margin-bottom:8px}
+.mini-card p,.mini-card li{font-size:.82rem;color:var(--dim);line-height:1.65}
+.mini-card ul{padding-left:16px}
+
+/* SIZE BARS */
+.bar-row{display:flex;align-items:center;gap:12px;margin:10px 0}
+.bar-label{min-width:52px;font-family:'DM Mono',monospace;font-size:.75rem;font-weight:500;text-align:right}
+.bar-track{flex:1;height:26px;background:var(--card2);border-radius:6px;overflow:hidden}
+.bar-fill{height:100%;border-radius:6px;display:flex;align-items:center;padding-left:12px;
+  font-family:'DM Mono',monospace;font-size:.68rem;font-weight:500;color:#fff;
+  transition:width 1.2s cubic-bezier(.22,1,.36,1)}
+
+/* INTERACTIVE */
+.demo-box{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:32px;margin:24px 0}
+.demo-box h4{color:var(--white);font-size:1rem;margin-bottom:18px}
+.slider-row{margin:12px 0}
+.slider-row label{display:flex;justify-content:space-between;font-size:.78rem;margin-bottom:5px}
+.slider-row label span{font-family:'DM Mono',monospace;color:var(--neon-cyan)}
+input[type=range]{width:100%;-webkit-appearance:none;height:4px;border-radius:2px;background:var(--card2);outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--neon-blue);cursor:pointer;box-shadow:var(--glow-blue)}
+.res-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-top:18px}
+.res-cell{background:var(--card2);border-radius:8px;padding:12px;text-align:center}
+.res-cell .rc-label{font-family:'DM Mono',monospace;font-size:.6rem;color:var(--dim);text-transform:uppercase;letter-spacing:1px;margin-bottom:3px}
+.res-cell .rc-val{font-family:'DM Mono',monospace;font-size:.95rem;font-weight:500}
+
+/* BIT INTERACTIVE */
+.bit-interactive{background:var(--card2);border:1px solid var(--border);border-radius:12px;padding:24px;margin:20px 0}
+.bit-interactive h5{font-size:.85rem;color:var(--white);margin-bottom:12px;font-weight:600}
+.bi-row{display:flex;gap:3px;flex-wrap:wrap;margin:8px 0}
+.bi-cell{width:28px;height:36px;display:flex;align-items:center;justify-content:center;
+  font-family:'DM Mono',monospace;font-size:.75rem;font-weight:600;border-radius:5px;cursor:pointer;
+  transition:all .2s;user-select:none;border:1px solid transparent}
+.bi-cell:hover{transform:scale(1.12)}
+.bi-cell.on{border-color:rgba(255,255,255,.2)}
+.bi-s{background:rgba(244,114,182,.3);color:var(--neon-pink)}
+.bi-e{background:rgba(139,92,246,.3);color:var(--neon-violet)}
+.bi-m{background:rgba(6,214,160,.3);color:var(--neon-cyan)}
+.bi-breakdown{margin-top:16px;padding:16px;background:var(--card);border-radius:8px}
+.bi-line{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--border);font-size:.82rem}
+.bi-line:last-child{border-bottom:none;font-weight:600;font-size:.95rem}
+.bi-line .bi-k{color:var(--dim);font-family:'DM Mono',monospace;font-size:.75rem}
+.bi-line .bi-v{font-family:'DM Mono',monospace}
+
+canvas{width:100%;border-radius:10px;margin:16px 0}
+footer{text-align:center;padding:60px 20px;color:var(--dim);font-size:.75rem;font-family:'DM Mono',monospace}
+</style>
+</head>
+<body>
+<div class="grid-bg"></div>
+
+<div class="container">
+  <div class="hero">
+    <div class="hero-badge">Technical Visual Atlas</div>
+    <h1>Quantization in<br><em>Deep Learning</em></h1>
+    <p class="hero-sub">From 32-bit floats to 1-bit ternary — trace the exact journey every number takes through training, compression, storage, and inference.</p>
+  </div>
+</div>
+
+<div class="nav-wrap">
+  <div class="nav-inner" id="nav">
+    <button class="nav-btn active" data-s="bits">01 — Bits Deep Dive</button>
+    <button class="nav-btn" data-s="formats">02 — All Formats</button>
+    <button class="nav-btn" data-s="ptq">03 — PTQ</button>
+    <button class="nav-btn" data-s="qat">04 — QAT</button>
+    <button class="nav-btn" data-s="dynamic">05 — Dynamic</button>
+    <button class="nav-btn" data-s="advanced">06 — Advanced</button>
+    <button class="nav-btn" data-s="demo">07 — Interactive Lab</button>
+    <button class="nav-btn" data-s="pipeline">08 — Full Pipeline</button>
+  </div>
+</div>
+
+<div class="container">
+
+<!-- ═══════════════════ 01 BITS DEEP DIVE ═══════════════════ -->
+<div class="section active" id="sec-bits">
+<div class="sec-head">
+  <h2>Exponent & Mantissa — Deep Dive</h2>
+  <p>Before quantization, you must understand how computers store decimal numbers. Every float is built from three fields: sign, exponent, and mantissa. Let's decode them bit by bit.</p>
+</div>
+
+<!-- CONCEPT EXPLANATION -->
+<div class="card">
+  <h3>The IEEE 754 Formula</h3>
+  <p>Every floating-point number follows one master equation:</p>
+  <div class="formula" style="font-size:.95rem;text-align:center">
+    value = <span class="hl-p">(-1)<sup>sign</sup></span> × <span class="hl-v">2<sup>(exponent - bias)</sup></span> × <span class="hl-c">1.mantissa</span>
+  </div>
+  <div class="g3" style="margin-top:20px">
+    <div class="mini-card mc-pink">
+      <h4>Sign Bit</h4>
+      <p>Just 1 bit.<br><code>0</code> = positive<br><code>1</code> = negative<br><br>It's the simplest part — just a ± flag.</p>
+    </div>
+    <div class="mini-card mc-violet">
+      <h4>Exponent Bits</h4>
+      <p>Controls the <strong>magnitude</strong> — how big or small the number is.<br><br>Stored with a <strong>bias</strong> so we can represent both huge and tiny numbers. For FP32 the bias is 127.<br><br>Think of it as the "power of 2" slider.</p>
+    </div>
+    <div class="mini-card mc-cyan">
+      <h4>Mantissa Bits</h4>
+      <p>Controls the <strong>precision</strong> — the exact fractional detail.<br><br>There's an implicit leading <code>1.</code> that's never stored (free bit!).<br><br>More mantissa bits = finer granularity between consecutive numbers.</p>
+    </div>
+  </div>
+</div>
+
+<!-- EXAMPLE 1: PI -->
+<div class="card">
+  <h3>Example 1: Encoding π = 3.14159265</h3>
+  <p>Let's build π from scratch in FP32 (1 sign + 8 exponent + 23 mantissa = 32 bits).</p>
+
+  <h4>Step 1 — Determine the Sign</h4>
+  <div class="formula">
+    π is positive → <span class="hl-p">sign bit = 0</span>
+  </div>
+
+  <h4>Step 2 — Convert to Binary Scientific Notation</h4>
+  <div class="formula">
+    3.14159265 in binary = <span class="hl-a">11.0010010000111111011011…</span><br><br>
+    How? 3 = 11 in binary, then 0.14159… converted fractionally:<br>
+    0.14159 × 2 = 0.28318 → <span class="hl-c">0</span><br>
+    0.28318 × 2 = 0.56637 → <span class="hl-c">0</span><br>
+    0.56637 × 2 = 1.13274 → <span class="hl-c">1</span> (subtract 1, continue with 0.13274)<br>
+    0.13274 × 2 = 0.26548 → <span class="hl-c">0</span><br>
+    0.26548 × 2 = 0.53097 → <span class="hl-c">0</span><br>
+    … and so on for 23 bits of precision<br><br>
+    Normalize: 11.00100100… = <span class="hl-a">1.100100100001111110110110</span> × 2<sup>1</sup>
+  </div>
+
+  <h4>Step 3 — Encode the Exponent</h4>
+  <div class="formula">
+    The actual exponent is <span class="hl-v">1</span> (from 2<sup>1</sup>)<br>
+    FP32 bias = 127<br>
+    Stored exponent = 1 + 127 = <span class="hl-v">128</span> = <span class="hl-v">10000000</span> in binary<br><br>
+    <span class="hl-a">Why the bias?</span> Without it, we couldn't store negative exponents!<br>
+    Exponent of 0 → stored as 127 (01111111)<br>
+    Exponent of -3 → stored as 124 (01111100)<br>
+    Exponent of +5 → stored as 132 (10000100)
+  </div>
+
+  <h4>Step 4 — Store the Mantissa</h4>
+  <div class="formula">
+    From 1.<span class="hl-c">100100100001111110110110</span> × 2¹<br><br>
+    The leading "1." is <strong>implicit</strong> — never stored!<br>
+    We only store the <span class="hl-c">fractional part</span>:<br>
+    Mantissa = <span class="hl-c">10010010000111111011011</span> (23 bits)
+  </div>
+
+  <h4>Step 5 — Final 32-bit Layout</h4>
+  <div class="bits-row" id="pi-bits"></div>
+  <div class="bit-legend">
+    <span><span class="ldot" style="background:rgba(244,114,182,.5)"></span>Sign = 0 (positive)</span>
+    <span><span class="ldot" style="background:rgba(139,92,246,.5)"></span>Exponent = 10000000 (128 → 128-127 = 1)</span>
+    <span><span class="ldot" style="background:rgba(6,214,160,.5)"></span>Mantissa = fractional bits of π</span>
+  </div>
+  <div class="decode-highlight" style="margin-top:16px">
+    <div class="decode-grid">
+      <span class="decode-label">Decode:</span>
+      <span class="decode-val">(-1)⁰ × 2<sup>(128-127)</sup> × 1.10010010000111111011011₂</span>
+      <span class="decode-label">= </span>
+      <span class="decode-val">+1 × 2 × 1.5707963… = <strong style="color:var(--neon-amber)">3.14159265</strong></span>
+    </div>
+  </div>
+</div>
+
+<!-- EXAMPLE 2: Small number -->
+<div class="card">
+  <h3>Example 2: Encoding 0.00173 (Typical Small Weight)</h3>
+  <p>Neural network weights are often tiny. Let's see how the exponent handles this.</p>
+
+  <div class="formula">
+    <span class="hl-b">Step 1:</span> 0.00173 is positive → sign = <span class="hl-p">0</span><br><br>
+    <span class="hl-b">Step 2:</span> Convert to binary scientific notation:<br>
+    0.00173 = 1.1100011… × 2<sup><span class="hl-r">-10</span></sup><br><br>
+    <span class="hl-a">Key insight:</span> The exponent is <span class="hl-r">-10</span> because 0.00173 ≈ 1/578 ≈ 2<sup>-10</sup><br>
+    The large negative exponent "shifts the decimal point left"<br><br>
+    <span class="hl-b">Step 3:</span> Stored exponent = -10 + 127 = <span class="hl-v">117</span> = <span class="hl-v">01110101</span><br><br>
+    <span class="hl-b">Step 4:</span> Mantissa = <span class="hl-c">11000110101001111110111</span><br><br>
+    <span class="hl-b">FP32:</span> <span class="hl-p">0</span> <span class="hl-v">01110101</span> <span class="hl-c">11000110101001111110111</span><br>
+    Decode: 2<sup>-10</sup> × 1.7734375 = <span class="hl-a">0.001732…</span> ✓
+  </div>
+
+  <div class="formula-note">
+    💡 <strong>The exponent determines scale:</strong> For a weight of 0.00173, the exponent is -10 (stored as 117). For a weight of 173.0, the exponent would be +7 (stored as 134). The mantissa stays similar — only the exponent "zooms" in or out!
+  </div>
+</div>
+
+<!-- EXAMPLE 3: Negative number -->
+<div class="card">
+  <h3>Example 3: Encoding -0.5 (Common Bias/Weight)</h3>
+  <div class="formula">
+    <span class="hl-b">Step 1:</span> Negative → sign = <span class="hl-p">1</span><br><br>
+    <span class="hl-b">Step 2:</span> 0.5 in binary = 0.1 = 1.0 × 2<sup>-1</sup><br>
+    (Because 2<sup>-1</sup> = 0.5 exactly!)<br><br>
+    <span class="hl-b">Step 3:</span> Exponent = -1 + 127 = <span class="hl-v">126</span> = <span class="hl-v">01111110</span><br><br>
+    <span class="hl-b">Step 4:</span> Mantissa = <span class="hl-c">00000000000000000000000</span><br>
+    (All zeros! Because 1.0 × 2<sup>-1</sup> has no fractional part after the implicit 1.)<br><br>
+    <span class="hl-b">FP32:</span> <span class="hl-p">1</span> <span class="hl-v">01111110</span> <span class="hl-c">00000000000000000000000</span><br>
+    Decode: (-1)¹ × 2<sup>(126-127)</sup> × 1.0 = -1 × 0.5 × 1.0 = <span class="hl-a">-0.5</span> ✓
+  </div>
+  <div class="formula-note">
+    💡 <strong>Powers of 2 are stored exactly!</strong> 0.5, 0.25, 0.125, 1.0, 2.0, 4.0, etc. all have all-zero mantissas. This is why computers handle these values perfectly but struggle with numbers like 0.1 or 0.3.
+  </div>
+</div>
+
+<!-- EXAMPLE 4: What precision loss looks like -->
+<div class="card">
+  <h3>Example 4: Precision Loss — FP32 vs FP16 vs BF16</h3>
+  <p>The same number encoded at different precisions. Watch the mantissa shrink and error grow.</p>
+
+  <div class="tbl-wrap">
+  <table class="data">
+    <thead><tr><th>Format</th><th>Sign</th><th>Exponent</th><th>Mantissa</th><th>Stored Value</th><th>Error</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><span class="tag tag-fp32">FP32</span></td>
+        <td><span style="color:var(--neon-pink)">0</span></td>
+        <td><span style="color:var(--neon-violet)">10000000</span> (8 bits)</td>
+        <td><span style="color:var(--neon-cyan)">10010010000111111011011</span> (23 bits)</td>
+        <td class="g">3.14159265</td>
+        <td>±0.00000001</td>
+      </tr>
+      <tr>
+        <td><span class="tag tag-fp16">FP16</span></td>
+        <td><span style="color:var(--neon-pink)">0</span></td>
+        <td><span style="color:var(--neon-violet)">10000</span> (5 bits)</td>
+        <td><span style="color:var(--neon-cyan)">1001001000</span> (10 bits)</td>
+        <td class="a">3.140625</td>
+        <td class="a">0.000968</td>
+      </tr>
+      <tr>
+        <td><span class="tag tag-fp16">BF16</span></td>
+        <td><span style="color:var(--neon-pink)">0</span></td>
+        <td><span style="color:var(--neon-violet)">10000000</span> (8 bits)</td>
+        <td><span style="color:var(--neon-cyan)">1001001</span> (7 bits)</td>
+        <td class="a">3.140625</td>
+        <td class="a">0.000968</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="formula">
+    <span class="hl-a">Why the error?</span><br>
+    FP32 mantissa: 100100100001111110<span class="hl-c">11011</span> (23 bits — fine detail preserved)<br>
+    FP16 mantissa: 1001001000<span class="hl-r">__________</span> (10 bits — last 13 bits truncated!)<br>
+    BF16 mantissa: 1001001<span class="hl-r">_____________</span> (7 bits — last 16 bits truncated!)<br><br>
+    The truncated mantissa bits represent the "fine detail" — losing them rounds the number to the nearest representable value.
+  </div>
+</div>
+
+<!-- EXAMPLE 5: Exponent range -->
+<div class="card">
+  <h3>Example 5: The Exponent Controls Dynamic Range</h3>
+  <p>Different exponent widths give vastly different ranges of representable numbers.</p>
+
+  <div class="tbl-wrap">
+  <table class="data">
+    <thead><tr><th>Format</th><th>Exp Bits</th><th>Bias</th><th>Min Exp</th><th>Max Exp</th><th>Smallest Normal</th><th>Largest Value</th></tr></thead>
+    <tbody>
+      <tr><td><span class="tag tag-fp32">FP32</span></td><td>8</td><td>127</td><td>-126</td><td>+127</td><td>1.18 × 10<sup>-38</sup></td><td>3.40 × 10<sup>+38</sup></td></tr>
+      <tr><td><span class="tag tag-fp16">BF16</span></td><td>8</td><td>127</td><td>-126</td><td>+127</td><td>1.18 × 10<sup>-38</sup></td><td>3.40 × 10<sup>+38</sup></td></tr>
+      <tr><td><span class="tag tag-fp16">FP16</span></td><td>5</td><td>15</td><td>-14</td><td>+15</td><td>6.10 × 10<sup>-5</sup></td><td>6.55 × 10<sup>+4</sup></td></tr>
+      <tr><td><span class="tag tag-int8">FP8 E4M3</span></td><td>4</td><td>7</td><td>-6</td><td>+8</td><td>0.015625</td><td>448</td></tr>
+      <tr><td><span class="tag tag-int8">FP8 E5M2</span></td><td>5</td><td>15</td><td>-14</td><td>+15</td><td>6.10 × 10<sup>-5</sup></td><td>57,344</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="formula-note">
+    💡 <strong>BF16 has the SAME range as FP32</strong> (both have 8 exponent bits) but much less precision (7 vs 23 mantissa bits). This is why BF16 is great for training — gradients need range more than precision. FP16 has limited range (max 65504) which is why loss scaling is needed to prevent overflow/underflow.
+  </div>
+</div>
+
+<!-- INTERACTIVE BIT EXPLORER -->
+<div class="card">
+  <h3>Interactive Bit Explorer — FP32</h3>
+  <p>Click any bit to toggle it and watch the decoded value change in real time.</p>
+
+  <div class="bit-interactive">
+    <h5>Click bits to toggle (0 ↔ 1)</h5>
+    <div class="bi-row" id="bi-bits"></div>
+    <div class="bit-legend" style="margin-top:12px">
+      <span><span class="ldot" style="background:rgba(244,114,182,.5)"></span>Sign</span>
+      <span><span class="ldot" style="background:rgba(139,92,246,.5)"></span>Exponent (8 bits)</span>
+      <span><span class="ldot" style="background:rgba(6,214,160,.5)"></span>Mantissa (23 bits)</span>
+    </div>
+    <div class="bi-breakdown" id="bi-decode">
+    </div>
+  </div>
+</div>
+
+<!-- MANTISSA PRECISION EXAMPLE -->
+<div class="card">
+  <h3>How Mantissa Bits Create Precision Steps</h3>
+  <p>Between 2.0 and 4.0 (exponent=1), here's how many distinct values each format can represent:</p>
+
+  <div class="formula">
+    Between 2.0 and 4.0, the exponent = 1 (2<sup>1</sup> = 2), range width = 2.0<br><br>
+    <span class="hl-v">FP32 (23 mantissa bits):</span> 2<sup>23</sup> = <span class="hl-a">8,388,608 steps</span><br>
+    Step size = 2.0 / 8,388,608 = <span class="hl-c">0.000000238</span><br><br>
+    <span class="hl-v">FP16 (10 mantissa bits):</span> 2<sup>10</sup> = <span class="hl-a">1,024 steps</span><br>
+    Step size = 2.0 / 1,024 = <span class="hl-c">0.00195</span><br><br>
+    <span class="hl-v">BF16 (7 mantissa bits):</span> 2<sup>7</sup> = <span class="hl-a">128 steps</span><br>
+    Step size = 2.0 / 128 = <span class="hl-c">0.015625</span><br><br>
+    <span class="hl-r">Quantization insight:</span> When we go from FP32 to BF16,<br>
+    each "slot" between 2.0 and 4.0 goes from fitting 8.3M distinct values to only 128!<br>
+    That's a <span class="hl-r">65,536×</span> reduction in precision.
+  </div>
+</div>
+
+<!-- DENORMALS AND SPECIAL VALUES -->
+<div class="card">
+  <h3>Special Values: Zero, Infinity, NaN</h3>
+  <div class="g3">
+    <div class="mini-card mc-cyan">
+      <h4>Zero (±0)</h4>
+      <p>Exponent = <code>00000000</code><br>Mantissa = <code>all zeros</code><br>Sign bit gives +0 or -0<br>(yes, IEEE has two zeros!)</p>
+    </div>
+    <div class="mini-card mc-amber">
+      <h4>Infinity (±∞)</h4>
+      <p>Exponent = <code>11111111</code><br>Mantissa = <code>all zeros</code><br>Happens on overflow or division by zero in FP16 (max 65504)</p>
+    </div>
+    <div class="mini-card mc-red">
+      <h4>NaN (Not a Number)</h4>
+      <p>Exponent = <code>11111111</code><br>Mantissa = <code>non-zero</code><br>Results from 0/0, ∞-∞, etc.<br>Any operation with NaN → NaN (it's infectious!)</p>
+    </div>
+  </div>
+  <div class="formula-note" style="margin-top:16px">
+    💡 <strong>Why this matters for quantization:</strong> FP16 overflow (values > 65504 become Inf) is why loss scaling exists in mixed-precision training. BF16 avoids this by keeping FP32's full exponent range.
+  </div>
+</div>
+</div>
+
+<!-- ═══════════════════ 02 ALL FORMATS ═══════════════════ -->
+<div class="section" id="sec-formats">
+<div class="sec-head">
+  <h2>All Number Formats</h2>
+  <p>Every format used in deep learning quantization, from FP32 down to 1-bit ternary.</p>
+</div>
+
+<div class="g2">
+<div class="card">
+  <h3><span class="tag tag-fp32">FP32</span> 32-bit Float</h3>
+  <p>Gold standard. 4 bytes/param. Full precision.</p>
+  <div class="bits-row" id="b-fp32"></div>
+  <div class="formula" style="font-size:.78rem">Range: ±3.4×10³⁸ | ~7 decimal digits | 4 bytes</div>
+</div>
+<div class="card">
+  <h3><span class="tag tag-fp16">FP16</span> Half Precision</h3>
+  <p>2 bytes. Mixed-precision training.</p>
+  <div class="bits-row" id="b-fp16"></div>
+  <div class="formula" style="font-size:.78rem">Range: ±65,504 | ~3.3 digits | 2 bytes</div>
+</div>
+</div>
+
+<div class="g2">
+<div class="card">
+  <h3><span class="tag tag-fp16">BF16</span> Brain Float</h3>
+  <p>Google's format. FP32 range, less precision. 2 bytes.</p>
+  <div class="bits-row" id="b-bf16"></div>
+  <div class="formula" style="font-size:.78rem">Range: ±3.4×10³⁸ | ~2.4 digits | 2 bytes</div>
+</div>
+<div class="card">
+  <h3><span class="tag tag-int8">FP8</span> 8-bit Float (E4M3 / E5M2)</h3>
+  <p>New on H100. Floating-point at 1 byte. Two variants.</p>
+  <div class="bits-row" id="b-fp8"></div>
+  <div class="formula" style="font-size:.78rem">E4M3: ±448, better precision (weights)<br>E5M2: ±57344, wider range (gradients)</div>
+</div>
+</div>
+
+<div class="card">
+  <h3><span class="tag tag-int8">INT8</span> 8-bit Integer</h3>
+  <p>The inference workhorse. Fixed-point with scale factor. 1 byte.</p>
+  <div class="formula">
+    <span class="hl-b">Quantize:</span> q = round(x / scale) + zero_point<br>
+    <span class="hl-c">Dequant:</span>  x̂ = (q − zero_point) × scale<br><br>
+    x = <span class="hl-v">0.723</span>, scale = 0.00587 → q = <span class="hl-a">123</span> → x̂ = <span class="hl-c">0.72201</span> (err=0.001)
+  </div>
+</div>
+
+<div class="g2">
+<div class="card">
+  <h3><span class="tag tag-int4">INT4</span> 4-bit Integer</h3>
+  <p>16 values only! 0.5 bytes. Used in GPTQ/AWQ/GGUF.</p>
+  <div class="formula">
+    x = <span class="hl-v">0.723</span>, scale = 0.09614<br>
+    q = clamp(round(7.52), −8, 7) = <span class="hl-r">7</span><br>
+    x̂ = <span class="hl-c">0.673</span> (err=<span class="hl-r">0.050</span>)
+  </div>
+</div>
+<div class="card">
+  <h3><span class="tag tag-bin">1-BIT</span> Binary / Ternary</h3>
+  <p>Extreme. Binary {−1,+1}. Ternary {−1,0,+1}. No multiplications needed.</p>
+  <div class="formula">
+    w = [0.72, −0.31, 0.05, −0.89]<br>
+    Binary → [<span class="hl-c">+1</span>, <span class="hl-p">−1</span>, <span class="hl-c">+1</span>, <span class="hl-p">−1</span>]<br>
+    Ternary → [<span class="hl-c">+1</span>, <span class="hl-p">−1</span>, <span class="hl-a">0</span>, <span class="hl-p">−1</span>]
+  </div>
+</div>
+</div>
+
+<div class="card">
+  <h3>Model Size — 7B Parameters</h3>
+  <div style="margin:18px 0">
+    <div class="bar-row"><span class="bar-label" style="color:var(--neon-violet)">FP32</span><div class="bar-track"><div class="bar-fill" style="width:100%;background:linear-gradient(90deg,var(--neon-violet),#6d28d9)">28.0 GB</div></div></div>
+    <div class="bar-row"><span class="bar-label" style="color:var(--neon-cyan)">FP16</span><div class="bar-track"><div class="bar-fill" style="width:50%;background:linear-gradient(90deg,var(--neon-cyan),#059669)">14.0 GB</div></div></div>
+    <div class="bar-row"><span class="bar-label" style="color:var(--neon-amber)">INT8</span><div class="bar-track"><div class="bar-fill" style="width:25%;background:linear-gradient(90deg,var(--neon-amber),#d97706)">7.0 GB</div></div></div>
+    <div class="bar-row"><span class="bar-label" style="color:var(--neon-red)">INT4</span><div class="bar-track"><div class="bar-fill" style="width:12.5%;background:linear-gradient(90deg,var(--neon-red),#b91c1c)">3.5 GB</div></div></div>
+    <div class="bar-row"><span class="bar-label" style="color:var(--neon-pink)">1-bit</span><div class="bar-track"><div class="bar-fill" style="width:3.5%;background:linear-gradient(90deg,var(--neon-pink),#be185d)">~0.9 GB</div></div></div>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Format Comparison Table</h3>
+  <div class="tbl-wrap">
+  <table class="data">
+    <thead><tr><th>Format</th><th>Bits</th><th>Bytes</th><th>Range</th><th>Use Case</th><th>Loss</th></tr></thead>
+    <tbody>
+      <tr><td><span class="tag tag-fp32">FP32</span></td><td>32</td><td>4</td><td>±3.4×10³⁸</td><td>Training default</td><td>Baseline</td></tr>
+      <tr><td><span class="tag tag-fp16">BF16</span></td><td>16</td><td>2</td><td>±3.4×10³⁸</td><td>Mixed-prec training</td><td class="g">Negligible</td></tr>
+      <tr><td><span class="tag tag-fp16">FP16</span></td><td>16</td><td>2</td><td>±65504</td><td>Training + infer</td><td class="g">Negligible</td></tr>
+      <tr><td><span class="tag tag-int8">FP8</span></td><td>8</td><td>1</td><td>±448/57K</td><td>H100 training</td><td class="g">~0.1%</td></tr>
+      <tr><td><span class="tag tag-int8">INT8</span></td><td>8</td><td>1</td><td>−128…127</td><td>Inference</td><td class="a">~0.1–1%</td></tr>
+      <tr><td><span class="tag tag-int4">INT4</span></td><td>4</td><td>0.5</td><td>−8…7</td><td>LLM infer</td><td class="a">~1–3%</td></tr>
+      <tr><td><span class="tag tag-bin">Binary</span></td><td>1</td><td>0.125</td><td>{−1,+1}</td><td>Research</td><td class="r">~5–15%</td></tr>
+    </tbody>
+  </table>
+  </div>
+</div>
+</div>
+
+<!-- ═══════════════════ 03 PTQ ═══════════════════ -->
+<div class="section" id="sec-ptq">
+<div class="sec-head"><h2>Post-Training Quantization</h2><p>Quantize a pre-trained model without retraining. Two flavors: symmetric and asymmetric.</p></div>
+
+<div class="card">
+  <h3>Symmetric Quantization</h3>
+  <p>Maps [−α, α] → [−127, 127] symmetrically. Zero maps to zero.</p>
+  <div class="formula">α = max(|w_min|, |w_max|)&nbsp; |&nbsp; scale = α / 127&nbsp; |&nbsp; <span class="hl-b">q = round(w / scale)</span>&nbsp; |&nbsp; <span class="hl-c">ŵ = q × scale</span></div>
+  <h4>Number Flow</h4>
+  <div class="flow">
+    <div class="flow-node"><div class="flow-box"><div class="flow-label">FP32 Weights</div><div class="flow-val" style="color:var(--neon-violet)">[-0.82, 0.35, -0.15, 0.91, -0.47]</div></div></div>
+    <div class="flow-arr"></div>
+    <div class="flow-node"><div class="flow-box"><div class="flow-label">α = max|w|</div><div class="flow-val" style="color:var(--neon-amber)">0.91</div></div></div>
+    <div class="flow-arr"></div>
+    <div class="flow-node"><div class="flow-box"><div class="flow-label">scale = α/127</div><div class="flow-val" style="color:var(--neon-amber)">0.00717</div></div></div>
+    <div class="flow-arr"></div>
+    <div class="flow-node"><div class="flow-box"><div class="flow-label">round(w/s)</div><div class="flow-val" style="color:var(--neon-red)">[-114, 49, -21, 127, -66]</div></div></div>
+    <div class="flow-arr"></div>
+    <div class="flow-node"><div class="flow-box"><div class="flow-label">Dequant: q×s</div><div class="flow-val" style="color:var(--neon-cyan)">[-0.817, 0.351, -0.151, 0.910, -0.473]</div></div></div>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Asymmetric Quantization</h3>
+  <p>Maps [w_min, w_max] → [0, 255]. Better for ReLU outputs (all ≥ 0).</p>
+  <div class="formula">scale = (w_max−w_min)/255&nbsp; |&nbsp; zp = round(−w_min/scale)&nbsp; |&nbsp; <span class="hl-b">q = round(w/scale)+zp</span></div>
+  <div class="flow">
+    <div class="flow-node"><div class="flow-box"><div class="flow-label">ReLU outputs</div><div class="flow-val" style="color:var(--neon-violet)">[0.0, 0.42, 1.87, 0.71, 3.21]</div></div></div>
+    <div class="flow-arr"></div>
+    <div class="flow-node"><div class="flow-box"><div class="flow-label">s=(3.21-0)/255</div><div class="flow-val" style="color:var(--neon-amber)">0.01259</div></div></div>
+    <div class="flow-arr"></div>
+    <div class="flow-node"><div class="flow-box"><div class="flow-label">zp=0</div><div class="flow-val" style="color:var(--neon-amber)">0</div></div></div>
+    <div class="flow-arr"></div>
+    <div class="flow-node"><div class="flow-box"><div class="flow-label">quantized UINT8</div><div class="flow-val" style="color:var(--neon-red)">[0, 33, 149, 56, 255]</div></div></div>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Granularity</h3>
+  <div class="g3">
+    <div class="mini-card mc-violet"><h4>Per-Tensor</h4><p>1 scale for all. Fast, less accurate.</p></div>
+    <div class="mini-card mc-cyan"><h4>Per-Channel</h4><p>1 scale per output channel. Standard.</p></div>
+    <div class="mini-card mc-pink"><h4>Per-Group (g=128)</h4><p>1 scale per 128 weights. Best for LLMs.</p></div>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Calibration Strategies</h3>
+  <div class="g2">
+    <div class="mini-card mc-amber"><h4>Min-Max</h4><p>Actual min/max. Simple, outlier-sensitive.</p></div>
+    <div class="mini-card mc-lime"><h4>Percentile</h4><p>99.9th percentile. Clips outliers.</p></div>
+    <div class="mini-card mc-blue"><h4>MSE / KL-Divergence</h4><p>Minimize reconstruction error. TensorRT.</p></div>
+    <div class="mini-card mc-cyan"><h4>Cross-Layer Equalization</h4><p>Balance weight ranges across layers.</p></div>
+  </div>
+</div>
+</div>
+
+<!-- ═══════════════════ 04 QAT ═══════════════════ -->
+<div class="section" id="sec-qat">
+<div class="sec-head"><h2>Quantization-Aware Training</h2><p>Insert fake-quantize nodes during training. The model learns to tolerate quantization noise.</p></div>
+
+<div class="card">
+  <h3>The Fake-Quantize Pipeline</h3>
+  <div class="pipeline">
+    <div class="pipe-step"><div class="pipe-dot">1</div><div class="pipe-body"><h4>FP32 Weights</h4><p><code>w = 0.723</code></p></div></div>
+    <div class="pipe-step"><div class="pipe-dot">2</div><div class="pipe-body"><h4>Fake Quantize → INT8</h4><p><code>q = round(0.723/0.00717) = 101</code></p></div></div>
+    <div class="pipe-step"><div class="pipe-dot">3</div><div class="pipe-body"><h4>Fake Dequantize → FP32</h4><p><code>w̃ = 101 × 0.00717 = 0.72417</code> — noise injected!</p></div></div>
+    <div class="pipe-step"><div class="pipe-dot">4</div><div class="pipe-body"><h4>Forward Pass with Noisy Weights</h4><p>Loss computed using <code>w̃</code> not <code>w</code></p></div></div>
+    <div class="pipe-step"><div class="pipe-dot">5</div><div class="pipe-body"><h4>Backward — Straight-Through Estimator</h4><p><code>round()</code> gradient ≈ 0 → STE pretends it's 1</p></div></div>
+    <div class="pipe-step"><div class="pipe-dot">6</div><div class="pipe-body"><h4>Update FP32 Master Weights</h4><p><code>w = w − lr × ∂L/∂w</code></p></div></div>
+    <div class="pipe-step"><div class="pipe-dot">7</div><div class="pipe-body"><h4>Repeat → Weights Snap to Grid</h4><p>Error shrinks each iteration</p></div></div>
+    <div class="pipe-step"><div class="pipe-dot">8</div><div class="pipe-body"><h4>Export as INT8</h4><p>Final: <code>q = 101</code></p></div></div>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Iteration Trace</h3>
+  <div class="tbl-wrap">
+  <table class="data">
+    <thead><tr><th>Iter</th><th>FP32 w</th><th>Fake INT8</th><th>Dequant</th><th>Error</th><th>Grad</th><th>Updated</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>0.72300</td><td class="a">101</td><td>0.72417</td><td>0.00117</td><td>−0.0032</td><td>0.72332</td></tr>
+      <tr><td>2</td><td>0.72332</td><td class="a">101</td><td>0.72417</td><td>0.00085</td><td>−0.0015</td><td>0.72347</td></tr>
+      <tr><td>3</td><td>0.72347</td><td class="a">101</td><td>0.72417</td><td>0.00070</td><td>−0.0008</td><td>0.72355</td></tr>
+      <tr><td class="g">Final</td><td class="g">0.72410</td><td class="g">101</td><td class="g">0.72417</td><td class="g">0.00007</td><td>—</td><td class="g">INT8: 101</td></tr>
+    </tbody>
+  </table>
+  </div>
+</div>
+
+<div class="g2">
+  <div class="mini-card mc-violet"><h4>STE Forward</h4><div class="formula" style="font-size:.75rem;padding:10px">out = matmul(FakeQuant(W), x)<br>FakeQuant(w) = round(w/s) × s</div></div>
+  <div class="mini-card mc-cyan"><h4>STE Backward</h4><div class="formula" style="font-size:.75rem;padding:10px">∂FakeQuant/∂w ≈ 1 (in range)<br>∂FakeQuant/∂w = 0 (clipped)</div></div>
+</div>
+</div>
+
+<!-- ═══════════════════ 05 DYNAMIC ═══════════════════ -->
+<div class="section" id="sec-dynamic">
+<div class="sec-head"><h2>Dynamic Quantization</h2><p>Weights: INT8 offline. Activations: quantized on-the-fly per batch. No calibration needed.</p></div>
+
+<div class="card">
+  <h3>Runtime Flow</h3>
+  <div class="pipeline">
+    <div class="pipe-step"><div class="pipe-dot">1</div><div class="pipe-body"><h4>Load INT8 Weights</h4><p>Pre-quantized. 25% of FP32 memory.</p></div></div>
+    <div class="pipe-step"><div class="pipe-dot">2</div><div class="pipe-body"><h4>Input FP32</h4><p><code>[0.55, −1.23, 0.87, −0.02, 2.14]</code></p></div></div>
+    <div class="pipe-step"><div class="pipe-dot">3</div><div class="pipe-body"><h4>Compute Scale at Runtime</h4><p><code>α=max(|X|)=2.14 → scale=0.01685</code></p></div></div>
+    <div class="pipe-step"><div class="pipe-dot">4</div><div class="pipe-body"><h4>Quantize Activations</h4><p><code>[33, −73, 52, −1, 127]</code></p></div></div>
+    <div class="pipe-step"><div class="pipe-dot">5</div><div class="pipe-body"><h4>INT8 × INT8 GEMM</h4><p>Fast integer matmul → INT32 accumulator</p></div></div>
+    <div class="pipe-step"><div class="pipe-dot">6</div><div class="pipe-body"><h4>Dequantize → FP32</h4><p><code>Y = Y_int32 × w_scale × a_scale</code></p></div></div>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Static vs Dynamic</h3>
+  <div class="tbl-wrap">
+  <table class="data">
+    <thead><tr><th>Aspect</th><th>Static PTQ</th><th>Dynamic</th></tr></thead>
+    <tbody>
+      <tr><td>Activation quant</td><td>Offline (calibration)</td><td class="g">Online (per-batch)</td></tr>
+      <tr><td>Calibration data?</td><td class="r">Required</td><td class="g">Not needed</td></tr>
+      <tr><td>Speed</td><td class="g">Fastest</td><td>Slightly slower</td></tr>
+      <tr><td>Best for</td><td>CNNs</td><td>NLP / Transformers</td></tr>
+    </tbody>
+  </table>
+  </div>
+</div>
+</div>
+
+<!-- ═══════════════════ 06 ADVANCED ═══════════════════ -->
+<div class="section" id="sec-advanced">
+<div class="sec-head"><h2>Advanced Methods</h2><p>State-of-the-art techniques for LLMs and extreme compression.</p></div>
+
+<div class="card">
+  <h3><span class="tag tag-int4">GPTQ</span> Optimal Brain Quantization</h3>
+  <p>Second-order (Hessian) information. Quantizes column-by-column, compensating error optimally.</p>
+  <div class="pipeline">
+    <div class="pipe-step"><div class="pipe-dot">1</div><div class="pipe-body"><h4>Compute Hessian</h4><p><code>H = 2×Xᵀ×X</code> from ~128 samples</p></div></div>
+    <div class="pipe-step"><div class="pipe-dot">2</div><div class="pipe-body"><h4>Quantize Column j</h4><p><code>w_q[j] = round(w[j]/scale)</code></p></div></div>
+    <div class="pipe-step"><div class="pipe-dot">3</div><div class="pipe-body"><h4>Distribute Error</h4><p><code>w[j+1:] -= δ × H⁻¹[j,j+1:]</code></p></div></div>
+    <div class="pipe-step"><div class="pipe-dot">4</div><div class="pipe-body"><h4>Result</h4><p>INT4 near-FP16 quality. 7B: 14GB→3.5GB</p></div></div>
+  </div>
+</div>
+
+<div class="card">
+  <h3><span class="tag tag-int4">AWQ</span> Activation-Aware Weight Quantization</h3>
+  <p>1% of salient channels cause most loss. Scale them up before quantizing.</p>
+  <div class="formula">argmin_s ‖ Q(W·diag(s))·diag(s)⁻¹·X − W·X ‖<br>s_j ∝ (activation_magnitude_j)<sup>α</sup></div>
+  <div class="g2" style="margin-top:16px">
+    <div class="mini-card mc-red"><h4>Without AWQ</h4><p>Weight 0.0023 → INT4: <code>0</code> → <span style="color:var(--neon-red)">100% error</span></p></div>
+    <div class="mini-card mc-lime"><h4>With AWQ</h4><p>Scale up ×4 → INT4: <code>1</code> → rescale → <span style="color:var(--neon-lime)">4.3% error</span></p></div>
+  </div>
+</div>
+
+<div class="card">
+  <h3><span class="tag tag-int8">SmoothQuant</span> W8A8 for LLMs</h3>
+  <p>Migrates quantization difficulty from activations to weights.</p>
+  <div class="formula">Y = (<span class="hl-c">X·diag(s)⁻¹</span>) · (<span class="hl-b">diag(s)·W</span>)<br>s_j = max(|X_j|)<sup>0.5</sup> / max(|W_j|)<sup>0.5</sup></div>
+</div>
+
+<div class="card">
+  <h3><span class="tag tag-int4">GGUF</span> llama.cpp Formats</h3>
+  <div class="tbl-wrap">
+  <table class="data">
+    <thead><tr><th>Format</th><th>Bits</th><th>7B Size</th><th>Quality</th></tr></thead>
+    <tbody>
+      <tr><td><code>Q2_K</code></td><td>2.6</td><td>~2.7GB</td><td class="r">Degraded</td></tr>
+      <tr><td><code>Q4_K_M</code></td><td>4.8</td><td>~4.1GB</td><td class="g">Very good</td></tr>
+      <tr><td><code>Q5_K_M</code></td><td>5.7</td><td>~4.8GB</td><td class="g">Excellent</td></tr>
+      <tr><td><code>Q8_0</code></td><td>8.5</td><td>~7.2GB</td><td class="g">Baseline</td></tr>
+    </tbody>
+  </table>
+  </div>
+</div>
+
+<div class="g2">
+<div class="card">
+  <h3><span class="tag tag-bin">BitNet 1.58b</span></h3>
+  <p>Every weight = {−1, 0, +1}. MatMul → add/subtract.</p>
+  <div class="formula" style="font-size:.78rem">w̃ = RoundClip(w/(|w|_mean+ε), −1, 1)<br>w=+1→add, w=−1→sub, w=0→skip</div>
+</div>
+<div class="card">
+  <h3><span class="tag tag-int8">FP8</span> Two Variants</h3>
+  <div class="g2">
+    <div class="mini-card mc-amber"><h4>E4M3</h4><p>±448. Weights.</p></div>
+    <div class="mini-card mc-lime"><h4>E5M2</h4><p>±57K. Gradients.</p></div>
+  </div>
+</div>
+</div>
+
+<div class="card">
+  <h3>Mixed-Precision Quantization</h3>
+  <div class="g2">
+    <div class="mini-card mc-violet"><h4>Per-Layer Sensitivity</h4><ul><li>Embedding → FP16</li><li>Attention → INT8</li><li>FFN → INT4</li><li>LM Head → FP16</li></ul></div>
+    <div class="mini-card mc-cyan"><h4>SpQR</h4><p>Top 1% outlier weights → FP16 (sparse). Rest → INT3/INT4. ~3.4 bits effective.</p></div>
+  </div>
+</div>
+</div>
+
+<!-- ═══════════════════ 07 INTERACTIVE ═══════════════════ -->
+<div class="section" id="sec-demo">
+<div class="sec-head"><h2>Interactive Quantization Lab</h2><p>Experiment with quantization in real time.</p></div>
+
+<div class="demo-box">
+  <h4>Live Quantizer</h4>
+  <div class="slider-row"><label>Input FP32 Value <span id="v-in">0.7230</span></label><input type="range" id="sl-val" min="-3" max="3" step="0.001" value="0.723"></div>
+  <div class="slider-row"><label>Range Max (α) <span id="v-alpha">1.000</span></label><input type="range" id="sl-alpha" min="0.1" max="5" step="0.01" value="1.0"></div>
+  <div class="res-grid" id="live-results"></div>
+</div>
+
+<div class="demo-box">
+  <h4>Quantization Error by Bit Width</h4>
+  <p style="color:var(--dim);font-size:.85rem;margin-bottom:12px">1000 random weights ~ N(0, 0.5)</p>
+  <canvas id="err-canvas" height="280"></canvas>
+</div>
+
+<div class="demo-box">
+  <h4>Weight Distribution: Original vs INT8</h4>
+  <p style="color:var(--dim);font-size:.85rem;margin-bottom:12px">Values snap to discrete grid points after quantization.</p>
+  <canvas id="dist-canvas" height="280"></canvas>
+</div>
+</div>
+
+<!-- ═══════════════════ 08 FULL PIPELINE ═══════════════════ -->
+<div class="section" id="sec-pipeline">
+<div class="sec-head"><h2>Full Pipeline: Train → Store → Infer</h2><p>Trace a single number's complete lifecycle.</p></div>
+
+<div class="card" style="border-color:rgba(139,92,246,.3)">
+  <h3 style="color:var(--neon-violet)">Phase 1 — Training</h3>
+  <div class="pipeline">
+    <div class="pipe-step"><div class="pipe-dot" style="background:var(--neon-violet)">1</div><div class="pipe-body"><h4>Init FP32</h4><p><code>W ~ N(0, √(2/fan_in))</code> → <code>w = 0.02341</code><br>32 bits: sign + 8-bit exponent (01111001 = 121 → exp=-6) + 23-bit mantissa</p></div></div>
+    <div class="pipe-step"><div class="pipe-dot" style="background:var(--neon-violet)">2</div><div class="pipe-body"><h4>Cast to BF16</h4><p><code>w_bf16 = 0.0234375</code> (mantissa truncated from 23→7 bits, exponent preserved)</p></div></div>
+    <div class="pipe-step"><div class="pipe-dot" style="background:var(--neon-violet)">3</div><div class="pipe-body"><h4>Loss in FP32</h4><p>FP16 mode: <code>scaled_loss = loss × 1024</code> (prevents underflow)</p></div></div>
+    <div class="pipe-step"><div class="pipe-dot" style="background:var(--neon-violet)">4</div><div class="pipe-body"><h4>Gradients in BF16</h4><p><code>grad_bf16 = −0.000156</code></p></div></div>
+    <div class="pipe-step"><div class="pipe-dot" style="background:var(--neon-violet)">5</div><div class="pipe-body"><h4>Optimizer Update FP32</h4><p><code>w = w − lr × m/√v = 0.02341 → 0.02340</code></p></div></div>
+  </div>
+</div>
+
+<div class="card" style="border-color:rgba(245,158,11,.3)">
+  <h3 style="color:var(--neon-amber)">Phase 2 — Quantization & Storage</h3>
+  <div class="pipeline">
+    <div class="pipe-step"><div class="pipe-dot" style="background:var(--neon-amber)">1</div><div class="pipe-body"><h4>Trained Checkpoint</h4><p>7B BF16 = ~14GB. All weights, biases, embeddings.</p></div></div>
+    <div class="pipe-step"><div class="pipe-dot" style="background:var(--neon-amber)">2</div><div class="pipe-body"><h4>Calibrate</h4><p>128 samples → compute scales per layer/group</p></div></div>
+    <div class="pipe-step"><div class="pipe-dot" style="background:var(--neon-amber)">3</div><div class="pipe-body"><h4>Quantize & Pack</h4><p><code>0.72341 → INT4: 7</code> stored as nibble <code>0x7</code><br>Two INT4 packed per byte: <code>0x7A</code> = [7, 10]</p></div></div>
+    <div class="pipe-step"><div class="pipe-dot" style="background:var(--neon-amber)">4</div><div class="pipe-body"><h4>Save</h4><p>Packed ints + scales + metadata = ~3.5GB (INT4-GPTQ)</p></div></div>
+  </div>
+</div>
+
+<div class="card" style="border-color:rgba(6,214,160,.3)">
+  <h3 style="color:var(--neon-cyan)">Phase 3 — Inference</h3>
+  <div class="pipeline">
+    <div class="pipe-step"><div class="pipe-dot" style="background:var(--neon-cyan)">1</div><div class="pipe-body"><h4>Load Model</h4><p>3.5GB into VRAM. Unpack nibbles. Scales in FP16.</p></div></div>
+    <div class="pipe-step"><div class="pipe-dot" style="background:var(--neon-cyan)">2</div><div class="pipe-body"><h4>Tokenize → Embed</h4><p>"Hello" → FP16 embedding [0.125, −0.047, …]</p></div></div>
+    <div class="pipe-step"><div class="pipe-dot" style="background:var(--neon-cyan)">3</div><div class="pipe-body"><h4>Dequantize Weights</h4><p><code>(7 − 0) × 0.00335 = 0.02345</code> (fused in kernel)</p></div></div>
+    <div class="pipe-step"><div class="pipe-dot" style="background:var(--neon-cyan)">4</div><div class="pipe-body"><h4>Matrix Multiply</h4><p>W4A16: <code>Y = dequant(W_int4) × X_fp16</code></p></div></div>
+    <div class="pipe-step"><div class="pipe-dot" style="background:var(--neon-cyan)">5</div><div class="pipe-body"><h4>Attention + Activations</h4><p>Softmax/LayerNorm/GeLU in FP16. KV-cache in INT8/FP8.</p></div></div>
+    <div class="pipe-step"><div class="pipe-dot" style="background:var(--neon-cyan)">6</div><div class="pipe-body"><h4>Output</h4><p>Logits → softmax → token "World"</p></div></div>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Single Weight's Complete Journey</h3>
+  <div class="flow">
+    <div class="flow-node"><div class="flow-box" style="border-color:var(--neon-violet)"><div class="flow-label">Init FP32</div><div class="flow-val" style="color:var(--neon-violet)">0.02341</div></div></div>
+    <div class="flow-arr"></div>
+    <div class="flow-node"><div class="flow-box" style="border-color:var(--neon-cyan)"><div class="flow-label">Train BF16</div><div class="flow-val" style="color:var(--neon-cyan)">0.02344</div></div></div>
+    <div class="flow-arr"></div>
+    <div class="flow-node"><div class="flow-box" style="border-color:var(--neon-violet)"><div class="flow-label">Converged FP32</div><div class="flow-val" style="color:var(--neon-violet)">0.72410</div></div></div>
+    <div class="flow-arr"></div>
+    <div class="flow-node"><div class="flow-box" style="border-color:var(--neon-red)"><div class="flow-label">Quantize INT4</div><div class="flow-val" style="color:var(--neon-red)">7</div></div></div>
+    <div class="flow-arr"></div>
+    <div class="flow-node"><div class="flow-box" style="border-color:var(--neon-lime)"><div class="flow-label">Stored</div><div class="flow-val" style="color:var(--neon-lime)">0x7</div></div></div>
+    <div class="flow-arr"></div>
+    <div class="flow-node"><div class="flow-box" style="border-color:var(--neon-cyan)"><div class="flow-label">Inference deq</div><div class="flow-val" style="color:var(--neon-cyan)">0.72345</div></div></div>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Method Comparison</h3>
+  <div class="tbl-wrap">
+  <table class="data">
+    <thead><tr><th>Method</th><th>Type</th><th>Bits</th><th>Retrain?</th><th>Quality</th><th>Best For</th></tr></thead>
+    <tbody>
+      <tr><td>MinMax PTQ</td><td>Static</td><td>INT8</td><td>No</td><td>★★★</td><td>Quick deploy</td></tr>
+      <tr><td>Dynamic</td><td>Dynamic</td><td>INT8</td><td>No</td><td>★★★★</td><td>NLP</td></tr>
+      <tr><td>QAT</td><td>Training</td><td>INT8/4</td><td>Yes</td><td>★★★★★</td><td>Max accuracy</td></tr>
+      <tr><td>GPTQ</td><td>PTQ+OBQ</td><td>INT4</td><td>No</td><td>★★★★</td><td>LLM compress</td></tr>
+      <tr><td>AWQ</td><td>PTQ</td><td>INT4</td><td>No</td><td>★★★★</td><td>LLM compress</td></tr>
+      <tr><td>SmoothQuant</td><td>PTQ</td><td>W8A8</td><td>No</td><td>★★★★</td><td>LLM W8A8</td></tr>
+      <tr><td>GGUF Q4_K_M</td><td>PTQ</td><td>~4.8</td><td>No</td><td>★★★★</td><td>CPU infer</td></tr>
+      <tr><td>BitNet 1.58b</td><td>Train</td><td>1.58</td><td>Yes</td><td>★★★</td><td>Research</td></tr>
+      <tr><td>FP8 E4M3</td><td>Mixed</td><td>8</td><td>Opt.</td><td>★★★★★</td><td>H100</td></tr>
+    </tbody>
+  </table>
+  </div>
+</div>
+</div>
+
+</div>
+<footer>Quantization in Deep Learning — A Visual Reference Atlas</footer>
+
+<script>
+// ─── NAV ───
+document.getElementById('nav').addEventListener('click', e => {
+  const btn = e.target.closest('.nav-btn');
+  if (!btn) return;
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('sec-' + btn.dataset.s).classList.add('active');
+  btn.classList.add('active');
+  window.scrollTo({ top: 260, behavior: 'smooth' });
+});
+
+// ─── BUILD BITS ───
+function makeBits(id, s, e, m, vals) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  let h = '';
+  let vi = 0;
+  for (let i = 0; i < s; i++) h += `<div class="bit-cell bit-s">${vals ? vals[vi++] : 'S'}</div>`;
+  h += '<div class="bit-sep"></div>';
+  for (let i = 0; i < e; i++) h += `<div class="bit-cell bit-e">${vals ? vals[vi++] : 'E'}</div>`;
+  h += '<div class="bit-sep"></div>';
+  for (let i = 0; i < m; i++) h += `<div class="bit-cell bit-m">${vals ? vals[vi++] : 'M'}</div>`;
+  el.innerHTML = h;
+}
+// Pi bits
+makeBits('pi-bits', 1, 8, 23, '0 10000000 10010010000111111011011'.replace(/ /g,'').split(''));
+// Format bits
+makeBits('b-fp32', 1, 8, 23);
+makeBits('b-fp16', 1, 5, 10);
+makeBits('b-bf16', 1, 8, 7);
+makeBits('b-fp8', 1, 4, 3);
+
+// ─── INTERACTIVE BIT EXPLORER ───
+const biBits = new Array(32).fill(0);
+// Preset to pi
+const piBits = '01000000010010010000111111011011';
+for (let i = 0; i < 32; i++) biBits[i] = +piBits[i];
+
+function renderBiExplorer() {
+  const row = document.getElementById('bi-bits');
+  let h = '';
+  for (let i = 0; i < 32; i++) {
+    const cls = i === 0 ? 'bi-s' : i < 9 ? 'bi-e' : 'bi-m';
+    h += `<div class="bi-cell ${cls} ${biBits[i] ? 'on' : ''}" data-i="${i}">${biBits[i]}</div>`;
+    if (i === 0 || i === 8) h += '<div style="width:6px"></div>';
+  }
+  row.innerHTML = h;
+
+  // Decode
+  const sign = biBits[0];
+  let expVal = 0;
+  for (let i = 1; i <= 8; i++) expVal = (expVal << 1) | biBits[i];
+  let mantissaBin = '';
+  let mantissaVal = 1.0;
+  for (let i = 9; i < 32; i++) {
+    mantissaBin += biBits[i];
+    if (biBits[i]) mantissaVal += Math.pow(2, -(i - 8));
+  }
+
+  let result;
+  const expStr = biBits.slice(1, 9).join('');
+  if (expVal === 0 && mantissaBin === '00000000000000000000000') {
+    result = sign ? '-0' : '+0';
+  } else if (expVal === 255 && mantissaBin === '00000000000000000000000') {
+    result = sign ? '-∞' : '+∞';
+  } else if (expVal === 255) {
+    result = 'NaN';
+  } else if (expVal === 0) {
+    // Denormal
+    mantissaVal -= 1.0; // no implicit 1
+    result = Math.pow(-1, sign) * Math.pow(2, -126) * mantissaVal;
+    result = result.toExponential(6);
+  } else {
+    result = Math.pow(-1, sign) * Math.pow(2, expVal - 127) * mantissaVal;
+    if (Math.abs(result) > 1e6 || (Math.abs(result) < 0.001 && result !== 0)) {
+      result = result.toExponential(8);
+    } else {
+      result = result.toPrecision(9);
+    }
+  }
+
+  const decode = document.getElementById('bi-decode');
+  decode.innerHTML = `
+    <div class="bi-line"><span class="bi-k">Sign bit</span><span class="bi-v" style="color:var(--neon-pink)">${sign} → ${sign ? 'negative' : 'positive'}</span></div>
+    <div class="bi-line"><span class="bi-k">Exponent bits</span><span class="bi-v" style="color:var(--neon-violet)">${expStr} = ${expVal}</span></div>
+    <div class="bi-line"><span class="bi-k">Exponent − bias</span><span class="bi-v" style="color:var(--neon-violet)">${expVal} − 127 = ${expVal - 127} → 2^${expVal - 127} = ${Math.pow(2, expVal - 127)}</span></div>
+    <div class="bi-line"><span class="bi-k">Mantissa bits</span><span class="bi-v" style="color:var(--neon-cyan)">${mantissaBin}</span></div>
+    <div class="bi-line"><span class="bi-k">1 + mantissa</span><span class="bi-v" style="color:var(--neon-cyan)">1.${mantissaBin}₂ = ${mantissaVal.toPrecision(10)}</span></div>
+    <div class="bi-line"><span class="bi-k">Final value</span><span class="bi-v" style="color:var(--neon-amber);font-size:1.1rem">${result}</span></div>
+  `;
+}
+renderBiExplorer();
+document.getElementById('bi-bits').addEventListener('click', e => {
+  const cell = e.target.closest('.bi-cell');
+  if (!cell) return;
+  const i = +cell.dataset.i;
+  biBits[i] = biBits[i] ? 0 : 1;
+  renderBiExplorer();
+});
+
+// ─── LIVE QUANTIZER ───
+function quantize(val, bits, alpha) {
+  const qmax = Math.pow(2, bits - 1) - 1;
+  const qmin = -Math.pow(2, bits - 1);
+  const scale = alpha / qmax;
+  const q = Math.max(qmin, Math.min(qmax, Math.round(val / scale)));
+  const deq = q * scale;
+  return { q, deq, scale, error: Math.abs(val - deq) };
+}
+function updateDemo() {
+  const val = +document.getElementById('sl-val').value;
+  const alpha = +document.getElementById('sl-alpha').value;
+  document.getElementById('v-in').textContent = val.toFixed(4);
+  document.getElementById('v-alpha').textContent = alpha.toFixed(3);
+  const cfgs = [
+    { name: 'INT8', bits: 8, color: 'var(--neon-amber)' },
+    { name: 'INT4', bits: 4, color: 'var(--neon-red)' },
+    { name: 'INT3', bits: 3, color: 'var(--neon-pink)' },
+    { name: 'INT2', bits: 2, color: 'var(--neon-violet)' }
+  ];
+  let h = '';
+  cfgs.forEach(c => {
+    const r = quantize(val, c.bits, alpha);
+    h += `<div class="res-cell"><div class="rc-label">${c.name} quant</div><div class="rc-val" style="color:${c.color}">${r.q}</div></div>
+    <div class="res-cell"><div class="rc-label">${c.name} dequant</div><div class="rc-val" style="color:var(--neon-cyan)">${r.deq.toFixed(5)}</div></div>
+    <div class="res-cell"><div class="rc-label">${c.name} error</div><div class="rc-val" style="color:${r.error>.05?'var(--neon-red)':'var(--neon-lime)'}">${r.error.toFixed(6)}</div></div>
+    <div class="res-cell"><div class="rc-label">${c.name} scale</div><div class="rc-val" style="color:var(--dim)">${r.scale.toFixed(6)}</div></div>`;
+  });
+  document.getElementById('live-results').innerHTML = h;
+}
+document.getElementById('sl-val').addEventListener('input', updateDemo);
+document.getElementById('sl-alpha').addEventListener('input', updateDemo);
+updateDemo();
+
+// ─── ERROR CHART ───
+function drawErrorChart() {
+  const c = document.getElementById('err-canvas');
+  if (!c) return;
+  const ctx = c.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  c.width = c.offsetWidth * dpr; c.height = 280 * dpr;
+  ctx.scale(dpr, dpr);
+  const W = c.offsetWidth, H = 280;
+  ctx.fillStyle = '#0b0e16'; ctx.fillRect(0, 0, W, H);
+
+  const weights = [];
+  for (let i = 0; i < 1000; i++) {
+    const u1 = Math.random(), u2 = Math.random();
+    weights.push(Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2) * 0.5);
+  }
+  const alpha = Math.max(...weights.map(Math.abs));
+  const bws = [8, 6, 4, 3, 2];
+  const colors = ['#f59e0b', '#84cc16', '#ef4444', '#f472b6', '#8b5cf6'];
+  const bw = (W - 80) / bws.length;
+  const errs = bws.map(b => {
+    let t = 0; weights.forEach(w => { t += quantize(w, b, alpha).error; }); return t / weights.length;
+  });
+  const mx = Math.max(...errs) * 1.2;
+  bws.forEach((b, i) => {
+    const x = 50 + i * bw + 10, bH = (errs[i] / mx) * (H - 80), y = H - 40 - bH;
+    const g = ctx.createLinearGradient(x, y, x, H - 40);
+    g.addColorStop(0, colors[i]); g.addColorStop(1, colors[i] + '33');
+    ctx.fillStyle = g; ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, y, bw - 20, bH, [6, 6, 0, 0]);
+    else { ctx.moveTo(x + 6, y); ctx.lineTo(x + bw - 26, y); ctx.lineTo(x + bw - 20, y + 6); ctx.lineTo(x + bw - 20, H - 40); ctx.lineTo(x, H - 40); ctx.lineTo(x, y + 6); }
+    ctx.fill();
+    ctx.fillStyle = '#c8cde0'; ctx.font = '11px DM Mono'; ctx.textAlign = 'center';
+    ctx.fillText(`INT${b}`, x + (bw - 20) / 2, H - 22);
+    ctx.fillStyle = colors[i]; ctx.fillText(errs[i].toFixed(4), x + (bw - 20) / 2, y - 8);
+  });
+  ctx.fillStyle = '#5a6080'; ctx.font = '11px Syne'; ctx.textAlign = 'center';
+  ctx.fillText('Mean Absolute Quantization Error (1000 weights)', W / 2, 18);
+}
+
+// ─── DISTRIBUTION CHART ───
+function drawDistChart() {
+  const c = document.getElementById('dist-canvas');
+  if (!c) return;
+  const ctx = c.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  c.width = c.offsetWidth * dpr; c.height = 280 * dpr;
+  ctx.scale(dpr, dpr);
+  const W = c.offsetWidth, H = 280;
+  ctx.fillStyle = '#0b0e16'; ctx.fillRect(0, 0, W, H);
+
+  const weights = [];
+  for (let i = 0; i < 5000; i++) {
+    const u1 = Math.random(), u2 = Math.random();
+    weights.push(Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2) * 0.5);
+  }
+  const bins = 80, range = 2.5;
+  const origHist = new Array(bins).fill(0);
+  const quantHist = new Array(bins).fill(0);
+  const alpha = Math.max(...weights.map(Math.abs));
+  weights.forEach(w => {
+    const bi = Math.floor((w + range) / (2 * range) * bins);
+    if (bi >= 0 && bi < bins) origHist[bi]++;
+    const r = quantize(w, 8, alpha);
+    const bq = Math.floor((r.deq + range) / (2 * range) * bins);
+    if (bq >= 0 && bq < bins) quantHist[bq]++;
+  });
+  const maxH = Math.max(...origHist, ...quantHist);
+  const bw = (W - 60) / bins;
+  // Original
+  origHist.forEach((v, i) => {
+    const x = 40 + i * bw, h = (v / maxH) * (H - 60);
+    ctx.fillStyle = 'rgba(139,92,246,.35)';
+    ctx.fillRect(x, H - 30 - h, bw - 1, h);
+  });
+  // Quantized
+  quantHist.forEach((v, i) => {
+    const x = 40 + i * bw, h = (v / maxH) * (H - 60);
+    ctx.fillStyle = 'rgba(6,214,160,.5)';
+    ctx.fillRect(x, H - 30 - h, bw - 1, h);
+  });
+  ctx.fillStyle = '#5a6080'; ctx.font = '11px Syne'; ctx.textAlign = 'center';
+  ctx.fillText('Weight Distribution: Original (purple) vs INT8 Quantized (cyan)', W / 2, 18);
+  // Axis labels
+  ctx.fillStyle = '#5a6080'; ctx.font = '10px DM Mono'; ctx.textAlign = 'center';
+  for (let v = -2; v <= 2; v++) {
+    const x = 40 + ((v + range) / (2 * range)) * (W - 60);
+    ctx.fillText(v.toFixed(1), x, H - 12);
+  }
+}
+
+setTimeout(() => { drawErrorChart(); drawDistChart(); }, 200);
+window.addEventListener('resize', () => { drawErrorChart(); drawDistChart(); });
+</script>
+</body>
+</html>
